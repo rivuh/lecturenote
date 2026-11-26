@@ -1,0 +1,16 @@
+name: Idea or request
+description: Suggest something that would make Lecture Notes better for studying
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would help?
+      description: Describe the situation (in class, while studying, before an exam...) and what's hard about it today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea (optional)
+      description: How you imagine it working.

@@ -1,0 +1,14 @@
+{
+  "name": "lecture-notes",
+  "version": "0.9.0-beta.1",
+  "private": true,
+  "description": "Development tools for Lecture Notes. The app itself has no build step and no dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

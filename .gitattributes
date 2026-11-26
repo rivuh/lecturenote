@@ -1,0 +1,7 @@
+# Mac/Linux launchers must keep Unix line endings
+*.sh text eol=lf
+*.command text eol=lf
+# Bundled libraries are kept byte-for-byte as published
+vendor/** -text -diff
+# Test files are kept byte-for-byte (a PDF or WAV must not get its line endings changed)
+tests/fixtures/** -text -diff
