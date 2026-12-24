@@ -1,5 +1,5 @@
 // Browser tests for the React workspace, run against the production build in dist/ (npm test builds it first).
-// workspace.spec.js uses the samples (?demo). saved.spec.js uses the real app, served by ../serve.py.
+// workspace.spec.js uses the samples (?demo). saved.spec.js and edge.spec.js use the real app, served by ../serve.py.
 //   npm test                     Chrome
 //   PW_CHANNEL=msedge npm test   Edge (PW_CHANNEL=chrome,msedge runs both)
 import { defineConfig } from '@playwright/test';
