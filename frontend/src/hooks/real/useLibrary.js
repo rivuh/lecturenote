@@ -67,6 +67,7 @@ function view(l) {
     bookmarks: l.notes.map((n) => ({ id: n.id, t: n.t / 1000, note: n.text, kind: n.kind })),
     study: {
       overview: '', points: [], exam: [],
+      made: Boolean(study),
       summaryText: study?.summaryText ?? '',
       examText: study?.examText ?? '',
       definitions: study?.definitions ?? [],
@@ -110,7 +111,10 @@ function toggleHighlight(id, parts) {
 }
 
 // A bookmark is saved as an Important mark, so the study notes pay attention to it like any other
-const addBookmark = (id, b) => library.update(id, (l) => ({ notes: [...l.notes, { id: uid(), t: Math.round(b.t * 1000), text: b.note, kind: 'important', ...(b.id && { id: b.id }) }] }));
+const addBookmark = (id, b) => library.update(id, (l) => {
+  const t = Math.round(b.t * 1000);
+  return { notes: [...l.notes, { id: b.id ?? uid(), t, text: b.note, kind: 'important' }], durationMs: Math.max(l.durationMs, t) };
+});
 const editBookmark = (id, bookmarkId, text) => library.update(id, (l) => ({ notes: l.notes.map((n) => (n.id === bookmarkId ? { ...n, text } : n)) }));
 const removeBookmark = (id, bookmarkId) => library.update(id, (l) => ({ notes: l.notes.filter((n) => n.id !== bookmarkId) }));
 const toggleDone = (id, item) => library.update(id, (l) => ({ done: l.done.includes(item) ? l.done.filter((x) => x !== item) : [...l.done, item] }));

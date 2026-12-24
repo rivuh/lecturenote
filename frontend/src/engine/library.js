@@ -19,6 +19,12 @@ async function save(id, force = false) {
   try { await db.put(lecture); } catch (e) { notify(`Could not save: ${e.message}`); }
 }
 
+// The lecture made for a recording that is still waiting for the microphone. If the page is reloaded
+// meanwhile, the next load removes it. Kept per tab.
+const UNSTARTED_KEY = 'lecture-notes-unstarted';
+const unstarted = (id) => { try { if (id) sessionStorage.setItem(UNSTARTED_KEY, id); else sessionStorage.removeItem(UNSTARTED_KEY); } catch { /* private window */ } };
+export const recordingStarted = (id) => { if (byId(id)) unstarted(null); };
+
 export const saveAll = (force = false) => Promise.all([...waiting.keys()].map((id) => save(id, force)));
 
 /** Applies change(lecture) → the fields that changed, and saves after `delay` ms. */
@@ -31,11 +37,17 @@ export function update(id, change, delay = 700) {
 
 export async function load() {
   lectures.set((await db.all()).map(cleanLecture));
+  let left = null;
+  try { left = byId(sessionStorage.getItem(UNSTARTED_KEY)); } catch { /* private window */ }
+  unstarted(null);
+  if (left && left.updatedAt === left.createdAt) await discardEmpty(left.id);
   navigator.storage?.persist?.().catch(() => {});
 }
 
 export async function create(fields) {
-  const lecture = cleanLecture({ id: uid(), createdAt: Date.now(), updatedAt: Date.now(), ...fields });
+  const now = Date.now();
+  const lecture = cleanLecture({ id: uid(), createdAt: now, updatedAt: now, ...fields });
+  unstarted(lecture.id);
   lectures.set((all) => [...all, lecture]);
   try { await db.put(lecture); } catch (e) { notify(`Could not save: ${e.message}`); }
   return lecture;

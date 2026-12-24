@@ -1,5 +1,6 @@
 // Records a lecture: runs the clock and ties together the microphone, transcription and saving.
-import { byId, dropFalseStart, saveAll, update } from './library.js';
+import { lectureEnd } from './lecture.js';
+import { byId, dropFalseStart, recordingStarted, saveAll, update } from './library.js';
 import { createLiveWhisper } from './liveWhisper.js';
 import { closeMic, createAudioSaver, createMeter, LEVELS_PER_SECOND, micProblem, openMic } from './microphone.js';
 import { closePlayer } from './player.js';
@@ -29,6 +30,7 @@ let speech = null;
 let reconnecting = false;
 let timer = null;
 let lastSave = 0;
+let lastTick = 0;
 let wake = null;
 let levels = []; // ten a second, from the start of the lecture
 const isRecording = (id) => session?.status === 'recording' && session.lectureId === id;
@@ -39,8 +41,13 @@ function status(text, warn = false) {
   else show({ status: text, warn });
 }
 
-// Saved right away, so closing the page just after the last words keeps them
-const addLine = (id, t, text) => update(id, (l) => ({ segments: [...l.segments, { t, text }] }), 0);
+// Saved right away, so closing the page just after the last words keeps them. The length goes with it:
+// the next recording starts there, and must not start before these words.
+function addLine(id, t, text) {
+  const now = session?.lectureId === id;
+  if (now) audio.measure();
+  update(id, (l) => ({ segments: [...l.segments, { t, text }], durationMs: Math.max(l.durationMs, now ? elapsedMs() : t) }), 0);
+}
 
 const audio = createAudioSaver({
   elapsedMs,
@@ -110,8 +117,9 @@ const progress = () => {
 function tick() {
   measure();
   if (session?.status !== 'recording' || Date.now() - session.checked < 500) return;
-  session.checked = Date.now();
-  audio.rotateIfDue(stream);
+  const slept = Date.now() - lastTick > 10_000;
+  session.checked = lastTick = Date.now();
+  audio.rotateIfDue(stream, slept);
   if (session.engine === 'whisper') whisper.check();
   if (Date.now() - lastSave > 5000) { lastSave = Date.now(); progress(); }
 }
@@ -186,11 +194,13 @@ export async function startRecording(id) {
     if (!isActive() || !byId(id)) { closeMic(opened); return false; }
   }
 
-  const base = byId(id).durationMs;
+  closePlayer(); // again: something may have been played while the browser asked about the microphone
+  recordingStarted(id);
+  const base = lectureEnd(byId(id));
   clock.base = base;
   clock.since = Date.now();
   levels = [];
-  lastSave = Date.now();
+  lastSave = lastTick = Date.now();
   session = { lectureId: id, engine, status: 'recording', base, checked: 0 };
   show({ session: { lectureId: id, status: 'recording' }, interim: null, status: '', warn: false, blocked: null });
   if (opened) { useStream(opened); if (saveAudio !== false) audio.begin(id, opened); }
@@ -232,7 +242,7 @@ export function pauseRecording() {
 export function resumeRecording() {
   if (session?.status !== 'paused') return;
   closePlayer();
-  clock.since = Date.now();
+  clock.since = lastTick = Date.now();
   session.status = 'recording';
   show({ session: { lectureId: session.lectureId, status: 'recording' }, status: '', warn: false });
   audio.resume();
@@ -282,6 +292,6 @@ document.addEventListener('visibilitychange', () => {
   if (session) keepAwake(true);
   speech?.retryNow();
 });
-window.addEventListener('pagehide', () => { keepLastWords(); saveAll(); });
+window.addEventListener('pagehide', () => { keepLastWords(); if (session && isActive()) progress(); saveAll(); });
 // Leaving now would lose the recording, or the lines Whisper is still finishing
 window.addEventListener('beforeunload', (e) => { if (isActive() && (session || whisper.busy())) { e.preventDefault(); saveAll(); } });

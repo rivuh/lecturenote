@@ -43,4 +43,6 @@ export function cleanLecture(l) {
   };
 }
 
+/** The latest moment anything is saved for. After a crash, durationMs can be a few seconds behind the last line. */
+export const lectureEnd = (l) => l.segments.reduce((most, s) => Math.max(most, s.t), Math.max(l.durationMs, audioLength(l)));
 export const audioLength = (l) => l.audio.reduce((most, a) => Math.max(most, a.t + a.dur), 0);

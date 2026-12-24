@@ -34,7 +34,8 @@ export const TranscriptBlock = memo(function TranscriptBlock({
       <div className="flex items-baseline gap-3 sm:block sm:pt-0.5">
         <TimeLink t={segment.t} onJump={onJump} className={cx('text-[13px] leading-6', active && 'font-medium text-brand')} />
       </div>
-      <div className="min-w-0">
+      {/* On a touch screen the button always shows, so the words keep clear of it */}
+      <div className="min-w-0 sm:pointer-coarse:pr-8">
         {segment.speaker && <p className={cx('mb-0.5 text-sm leading-6 font-semibold', segment.speaker === 'Student' ? 'text-brand-deep' : 'text-ink')}>{segment.speaker}</p>}
         <p data-text={interim ? undefined : segment.id} onClick={clickSentence} className={cx('text-base leading-relaxed break-words', interim && 'text-muted')}>
           {layoutText(segment.text, highlights, matches).map(({ range, pieces }) => (

@@ -72,6 +72,10 @@ async function loadPiece(lectureId, piece, isCurrent) {
   return true;
 }
 
+// The sound can be shorter than the piece's stored length: the computer slept, or the browser crashed.
+// Starting at or after its real end would hang there.
+const soundEndsBefore = (seconds) => seconds > 0 && Number.isFinite(el.duration) && seconds >= el.duration - 0.2;
+
 /** Plays from `ms`. At the very end it starts over, unless it's carrying on to piece number `next` by itself. */
 export async function playFrom(lecture, ms, next = null) {
   const pieces = lecture.audio;
@@ -84,13 +88,22 @@ export async function playFrom(lecture, ms, next = null) {
   let i = next ?? pieces.findIndex((p) => ms < p.t + p.dur);
   let at = ms;
   if (next === null && (i < 0 || ms >= audioLength(lecture) - 500)) { i = 0; at = pieces[0].t; }
+  let past = null; // how far (ms) `at` is past the end of the sound, if it is
+  const ending = () => playback.set((p) => ({ playing: false, ended: p.ended + 1 }));
   try {
     for (; i < pieces.length; i++) {
       const found = await loadPiece(lecture.id, pieces[i], isCurrent);
       if (!isCurrent()) return;
-      if (found) break; // otherwise skip a piece whose audio is missing
+      if (!found) continue; // skip a piece whose audio is missing
+      if (!soundEndsBefore((at - pieces[i].t) / 1000)) break;
+      past = at - pieces[i].t - el.duration * 1000;
     }
-    if (i >= pieces.length) { notify('The audio for this part is missing.'); setPlaying(false); return; }
+    if (i >= pieces.length) {
+      if (past !== null && (next !== null || past < 2000)) { ending(); return; }
+      notify(past === null ? 'The audio for this part is missing.' : 'No audio was saved for this part of the lecture.');
+      setPlaying(false);
+      return;
+    }
     const piece = pieces[i];
     const { key } = loaded;
     el.currentTime = Math.max(0, (at - piece.t) / 1000);
@@ -98,7 +111,7 @@ export async function playFrom(lecture, ms, next = null) {
       // By what's in the player, not isCurrent(): a media key may have resumed it after a pause
       if (starting || !playback.get().playing || loaded?.key !== key) return;
       if (pieces[i + 1]) playFrom(lecture, Math.max(pieces[i + 1].t, piece.t + piece.dur), i + 1);
-      else playback.set((p) => ({ playing: false, ended: p.ended + 1 }));
+      else ending();
     };
     await el.play();
   } catch (e) {

@@ -7,13 +7,42 @@ export const TIMES = /\[(\d{1,2}(?::[0-5]\d){1,2})\]/g;
 export const parseTime = (text) => text.split(':').reduce((sum, n) => sum * 60 + Number(n), 0);
 
 const KNOWN = /^(summary|key points|key terms|things you flagged|practice questions|to[ -]?do)$/i;
-const NOTHING = /^\W*nothing mentioned\W*$/i;
+const NOTHING = /^\W*(?:n\/a|(?:none|nothing)(?: (?:was|were))?(?: (?:mentioned|assigned|flagged|given))?(?: (?:in|during) (?:this|the|today['’]s) (?:lecture|class))?)\W*$/i;
 const plain = (text) => text.replace(/\*\*|`/g, '').trim();
 const heading = (text) => plain(text).replace(/^\d+[.)]\s+/, '').replace(/:$/, '').trim();
 
+const FENCE = /^\s*(`{3,}|~{3,})\s*([^`\s]*)\s*$/; // not a one-line ```fence```
+
+/**
+ * Without the ```markdown block some models wrap their whole answer in. A wrapper starts before the first
+ * section and has the known sections inside it. Any other code block is part of the notes, and stays.
+ */
+function unwrap(markdown) {
+  const lines = markdown.split('\n');
+  const headingOf = (line) => line.match(/^\s{0,3}#{1,4}\s+(.*)$/)?.[1];
+  const isKnown = (line) => KNOWN.test(heading(headingOf(line) ?? ''));
+  const closes = (line, mark) => { const [, end, label] = line.match(FENCE) ?? []; return Boolean(end) && !label && end[0] === mark[0] && end.length >= mark.length; };
+  for (let i = 0; i < lines.length; i++) {
+    if (isKnown(lines[i]) || /^\s{0,3}##\s/.test(lines[i])) return markdown;
+    const [, mark, label] = lines[i].match(FENCE) ?? [];
+    if (!mark) continue;
+    const firstEnd = lines.findIndex((line, n) => n > i && closes(line, mark));
+    const inside = lines.slice(i + 1, firstEnd < 0 ? undefined : firstEnd);
+    if (/^(markdown|md)?$/i.test(label) && inside.some(isKnown)) {
+      // Code blocks inside it come in pairs, so an odd number of marks means the last one closes the wrapper
+      const marks = lines.flatMap((line, n) => { const m = n > i && line.match(FENCE); return m && m[1][0] === mark[0] && m[1].length >= mark.length ? [n] : []; });
+      const end = marks.length % 2 && closes(lines[marks.at(-1)], mark) ? marks.at(-1) : -1;
+      return lines.filter((_, n) => n !== i && n !== end).join('\n');
+    }
+    if (firstEnd < 0) return markdown;
+    i = firstEnd;
+  }
+  return markdown;
+}
+
 function readSections(markdown) {
   const sections = [{ title: '', lines: [] }];
-  for (const line of markdown.replaceAll('\r', '').split('\n')) {
+  for (const line of unwrap(markdown.replaceAll('\r', '')).split('\n')) {
     const [, marks, text] = line.match(/^\s{0,3}(#{1,4})\s+(.*?)(?:\s+#+)?\s*$/) ?? [];
     if (marks && (marks.length === 2 || KNOWN.test(heading(text)))) sections.push({ title: heading(text), lines: [] });
     else sections.at(-1).lines.push(line);

@@ -56,7 +56,7 @@ export const StudyPanel = memo(function StudyPanel({ lecture, live, recording, f
         {tab === 'tasks' && <Tasks lecture={lecture} live={live} onJump={onJump} onToggleDone={onToggleDone} />}
         {!isDemo && !recording && lecture.segments.length > 0 && (
           <button type="button" onClick={openFullApp} className="mt-5 rounded text-sm font-medium text-brand-deep underline decoration-brand/30 underline-offset-4 transition-colors duration-150 hover:decoration-brand">
-            {lecture.study.summaryText ? 'Change these notes in the full app' : 'Make study notes in the full app'}
+            {lecture.study.made ? 'Change these notes in the full app' : 'Make study notes in the full app'}
           </button>
         )}
       </div>
@@ -75,6 +75,7 @@ const WHEN = 'You can make study notes once the lecture is over.';
 function Summary({ study, live, onJump }) {
   if (study.summaryText) return <Markdown text={study.summaryText} onJump={onJump} />;
   if (!study.overview && !study.points.length) {
+    if (study.made) return <Empty>These study notes have no summary. The other tabs have the rest.</Empty>;
     if (!isDemo) return <Empty>{live ? WHEN : 'No study notes yet.'}</Empty>;
     return <Empty>{live ? 'Main points will appear here as they come up.' : 'No summary yet. It fills in while you record.'}</Empty>;
   }
@@ -99,11 +100,11 @@ const UNSORTED = 'Nothing was sorted into this tab. AI Summary has the full note
 function Definitions({ items, unsorted, live, onJump }) {
   if (!items.length) return <Empty>{unsorted ? UNSORTED : !isDemo && live ? WHEN : live ? 'New terms will appear here when they’re defined.' : 'No definitions in this lecture yet.'}</Empty>;
   return (
-    <dl className="divide-y divide-line">
+    <dl className="divide-y divide-line wrap-anywhere">
       {items.map((item) => (
         <div key={item.id} className="py-3 first:pt-0">
           <dt className="flex items-baseline justify-between gap-3">
-            <span className="font-heading text-sm font-bold tracking-[-0.01em]">{item.term}</span>
+            <span className="min-w-0 font-heading text-sm font-bold tracking-[-0.01em]">{item.term}</span>
             {item.t !== undefined && <TimeLink t={item.t} onJump={onJump} />}
           </dt>
           <dd className="mt-1 text-sm leading-relaxed text-zinc-700"><Inline text={item.meaning} onJump={onJump} /></dd>
@@ -133,7 +134,7 @@ function Tasks({ lecture, live, onJump, onToggleDone }) {
                       <input type="checkbox" checked={done} onChange={() => onToggleDone(lecture.id, item.id)} className="peer size-4 cursor-pointer appearance-none rounded border border-zinc-400 transition-colors duration-150 checked:border-brand checked:bg-brand" />
                       <Check size={12} strokeWidth={3} aria-hidden="true" className="pointer-events-none absolute top-0.5 left-0.5 text-white opacity-0 peer-checked:opacity-100" />
                     </span>
-                    <span className={cx('min-w-0 transition-colors duration-150', done && 'text-muted line-through')}>
+                    <span className={cx('min-w-0 wrap-anywhere transition-colors duration-150', done && 'text-muted line-through')}>
                       <Inline text={item.text} onJump={onJump} />
                       {item.due && <span className="block text-xs font-medium text-brand-deep">{item.due}</span>}
                     </span>

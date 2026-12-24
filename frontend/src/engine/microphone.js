@@ -67,8 +67,9 @@ export function createAudioSaver(rec) {
   return {
     begin,
     measure,
-    rotateIfDue(stream) {
-      if (!piece || rec.elapsedMs() - piece.t < PIECE_MS || Date.now() < retryAt) return;
+    /** `slept`: the computer was asleep, so the sound in this piece no longer matches the clock and a new one is needed. */
+    rotateIfDue(stream, slept) {
+      if (!piece || (!slept && rec.elapsedMs() - piece.t < PIECE_MS) || Date.now() < retryAt) return;
       measure();
       begin(lectureId, stream);
     },

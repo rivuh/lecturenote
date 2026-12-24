@@ -27,7 +27,8 @@ const BLANK = {
   study: { overview: '', points: [], definitions: [], actions: [], exam: [] },
 };
 
-const MIN_QUERY = 2; // one letter matches nearly everything
+// One letter matches nearly everything, but one Chinese, Japanese or Korean character can be a whole word
+const canSearch = (query) => query.trim().length >= 2 || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(query);
 const found = new WeakMap(); // paragraph → its matches for the last search, so unchanged paragraphs don't redraw
 function matchesIn(segment, query) {
   let last = found.get(segment);
@@ -132,7 +133,10 @@ function Workspace() {
     stop();
     seek(null);
     setFollow(true);
-    if (session) { recorder.resume(); say('Recording resumed'); } else if (await start(lecture.id, lecture)) say('Recording started');
+    if (session) { recorder.resume(); say('Recording resumed'); } else if (await start(lecture.id, lecture)) {
+      if (onScreen.current === lecture.id) seek(null); // it may have been played while the browser asked about the microphone
+      say('Recording started');
+    }
   };
   const pauseRecording = () => { recorder.pause(); say('Recording paused'); };
   const finishRecording = () => {
@@ -160,7 +164,7 @@ function Workspace() {
   // Marking matches in a long transcript takes a moment, so it follows the typing instead of holding it up
   const searched = useDeferredValue(query);
   const [matches, matchCount] = useMemo(() => {
-    if (searched.trim().length < MIN_QUERY) return [null, 0];
+    if (!canSearch(searched)) return [null, 0];
     const map = new Map();
     let count = 0;
     for (const s of lecture.segments) {
@@ -233,7 +237,7 @@ function Workspace() {
 
       <main className="relative flex min-w-0 flex-1 flex-col" inert={covering}>
         <TopBar
-          query={query} onQuery={setQuery} tooShort={query.trim().length < MIN_QUERY} matchCount={matchCount} matchIndex={matchIndex} onStep={stepMatch} searchRef={searchRef}
+          query={query} onQuery={setQuery} tooShort={!canSearch(query)} matchCount={matchCount} matchIndex={matchIndex} onStep={stepMatch} searchRef={searchRef}
           sidebarOpen={sidebarOpen && sidebarDocked} onOpenSidebar={() => setSidebarOpen(true)} panelOpen={panelOpen} onTogglePanel={() => setPanelOpen(!panelOpen)}
         />
         {lecture.id && <LectureHeader lecture={lecture} courses={courses} duration={duration} onRename={library.rename} onCourse={library.setCourse} follow={follow} onFollow={changeFollow} />}
@@ -250,9 +254,9 @@ function Workspace() {
           highlights={lecture.highlights} matches={matches} currentMatch={matchIndex} matchJump={matchJump}
           reveal={reveal} follow={follow} onFollow={changeFollow} onJump={jump} onToggleHighlight={toggleParts}
         />
-        <div role="status" className={cx('pointer-events-none absolute bottom-[calc(var(--dock,116px)+5.5rem)] left-1/2 z-20 w-max max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2 rounded-2xl bg-ink px-3 py-1.5 text-center text-sm text-white transition-opacity duration-200', message ? 'opacity-100' : 'opacity-0')}>{message}</div>
+        <div role="status" className={cx('pointer-events-none absolute bottom-[calc(var(--dock,116px)+5.5rem)] short:bottom-[calc(var(--dock,116px)+3.25rem)] left-1/2 z-20 w-max max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2 rounded-2xl bg-ink px-3 py-1.5 text-center text-sm text-white transition-opacity duration-200', message ? 'opacity-100' : 'opacity-0')}>{message}</div>
         {/* Hides the sliver of transcript that would show below the floating bar */}
-        <div className="absolute inset-x-0 bottom-0 z-10 mr-3 h-6 bg-canvas sm:h-8" />
+        <div className="absolute inset-x-0 bottom-0 z-10 mr-3 h-6 bg-canvas sm:h-8 short:h-3" />
       </main>
 
       <SidePane side="right" label="Study panel" open={panelOpen} docked={panelDocked}>

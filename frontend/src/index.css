@@ -22,6 +22,9 @@
   }
 }
 
+/* A phone held sideways, or a laptop zoomed in: the title and the audio bar give their room to the transcript */
+@custom-variant short (@media (max-height: 500px));
+
 @layer base {
   html, body, #root { height: 100%; }
   body { @apply bg-canvas font-sans text-ink antialiased; }

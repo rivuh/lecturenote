@@ -5,7 +5,7 @@ import { TranscriptBlock } from './TranscriptBlock.jsx';
 
 const SCROLL_UP = new Set(['ArrowUp', 'PageUp', 'Home']);
 const SCROLL_DOWN = new Set(['ArrowDown', 'PageDown', 'End']);
-const DOCK_SPACE = 190; // height usually covered by the audio bar and what floats above it
+const ABOVE_DOCK = 74; // the gap under the audio bar and what floats above it
 
 const smooth = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
@@ -26,7 +26,8 @@ export const Transcript = memo(function Transcript({
     const box = scroller.current;
     if (!el) return;
     const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    const room = box.clientHeight - DOCK_SPACE;
+    const dock = parseFloat(getComputedStyle(box).getPropertyValue('--dock')) || 116;
+    const room = box.clientHeight - dock - Math.min(ABOVE_DOCK, box.clientHeight * 0.15);
     if (top >= 16 && top + Math.min(el.offsetHeight, room) <= room) return;
     box.scrollTo({ top: box.scrollTop + top - Math.max(16, room * 0.25), behavior: instant ? 'auto' : smooth() });
   }, []);
@@ -94,7 +95,7 @@ export const Transcript = memo(function Transcript({
         onTouchMove={(e) => userScrolled(e.touches[0].clientY < touchY.current)}
         onKeyDown={onKeyDown}
         onPointerDown={(e) => { if (e.target === e.currentTarget && e.nativeEvent.offsetX > e.currentTarget.clientWidth) userScrolled(false); }}
-        className="h-full overflow-y-auto px-4 pt-4 [scrollbar-gutter:stable_both-edges] -outline-offset-2 sm:px-8"
+        className="h-full overflow-y-auto px-4 pt-4 short:pt-1 [scrollbar-gutter:stable_both-edges] -outline-offset-2 sm:px-8"
       >
         <div ref={content} className="mx-auto max-w-3xl" style={{ paddingBottom: 'calc(var(--dock, 116px) + 4.625rem)' }}>
           {segments.map((segment) => {
@@ -118,7 +119,7 @@ export const Transcript = memo(function Transcript({
         </div>
       </div>
       {!follow && (live || playing) && (
-        <button type="button" onClick={() => onFollow(true)} className="absolute bottom-[calc(var(--dock,116px)+2.5rem)] left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium transition-colors duration-150 hover:bg-zinc-50">
+        <button type="button" onClick={() => onFollow(true)} className="absolute bottom-[calc(var(--dock,116px)+2.5rem)] short:bottom-[calc(var(--dock,116px)+1rem)] left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium transition-colors duration-150 hover:bg-zinc-50">
           <ArrowDown size={14} aria-hidden="true" />
           {live ? 'Back to live' : 'Back to what’s playing'}
         </button>
