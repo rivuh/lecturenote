@@ -4,7 +4,7 @@ Thanks for helping. Lecture Notes is for students, many of whom aren't technical
 
 ## Ground rules
 
-- **No build step.** The app is plain HTML, CSS and JavaScript that runs as-is. Please don't add a bundler, framework or transpiler.
+- **No build step.** The app is plain HTML, CSS and JavaScript that runs as-is. Please don't add a bundler, framework or transpiler. The one exception is `frontend/`, a new interface served at `/new/` once it's built, in React and Tailwind that has its own packages, tests and [README](frontend/README.md).
 - **No scripts from other websites.** Libraries are bundled in `vendor/` (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for how to update them). Never add a `<script src="https://...">` or a dynamic `import()` from a CDN.
 - **Keep the security policy intact.** No inline `<script>` blocks, no `onclick="..."` attributes, no `eval` or `new Function`, no `blob:` scripts, workers or worklets. Workers and worklets are their own files, and `serve.py` must list every file the page loads.
 - **Escape everything you show.** Anything that came from a person, a file or a model goes through `esc()` (or `renderMd()`, which escapes first) before it reaches `innerHTML`.

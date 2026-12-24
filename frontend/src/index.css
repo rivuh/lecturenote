@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-canvas: #fafafa;
+  --color-surface: #ffffff;
+  --color-line: #e4e4e7;
+  --color-ink: #09090b;
+  --color-muted: #71717a;
+  --color-brand: #2563eb;
+  --color-brand-deep: #1d4ed8;
+  --color-brand-tint: #eff6ff;
+  --color-live: #ef4444;
+  --color-key: #fef08a;
+
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-heading: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --animate-live: live 1.6s ease-in-out infinite;
+  @keyframes live {
+    50% { opacity: 0.35; }
+  }
+}
+
+/* A phone held sideways, or a laptop zoomed in: the title and the audio bar give their room to the transcript */
+@custom-variant short (@media (max-height: 500px));
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { @apply bg-canvas font-sans text-ink antialiased; }
+  button, select, summary, [role='button'] { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand; }
+  ::selection { background: #bfdbfe; }
+  * { scrollbar-width: thin; scrollbar-color: #d4d4d8 transparent; }
+  mark { color: inherit; background: none; }
+}
+
+/* The timeline's slider is invisible: the waveform behind it is what you see. A hairline thumb
+   keeps the pointer and the playhead lined up all the way to both ends. */
+@utility scrubber {
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+  &::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+  &::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; background: transparent; }
+  &::-moz-range-track { height: 100%; background: transparent; }
+  &::-moz-range-thumb { width: 1px; height: 100%; border: 0; background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+}

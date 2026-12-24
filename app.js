@@ -84,6 +84,7 @@ const DB = (() => {
     const db = await open();
     return new Promise((res, rej) => {
       const tx = db.transaction(store, mode), req = fn(tx.objectStore(store));
+      if (mode === 'readwrite') tx.commit?.(); // otherwise a save made as the page closes is dropped
       tx.oncomplete = () => res(req?.result);
       tx.onerror = () => rej(tx.error);
       tx.onabort = () => rej(tx.error || new Error('save was interrupted'));
@@ -125,6 +126,11 @@ function cleanLecture(l) {
     slides: Array.isArray(l.slides?.pages) ? { name: str(l.slides.name).slice(0, 200) || 'slides.pdf', pages: l.slides.pages.slice(0, 500).map(x => str(x).slice(0, 20000)) } : null,
     chat: (Array.isArray(l.chat) ? l.chat : []).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string')
       .slice(-5000).map(m => ({ role: m.role, text: m.text, at: num(m.at) })),
+    // Used by the new interface (frontend/). Kept here so opening a lecture in this one doesn't lose them.
+    highlights: (Array.isArray(l.highlights) ? l.highlights : []).filter(h => h && typeof h.text === 'string' && h.text)
+      .slice(0, 5000).map(h => ({ t: num(h.t), from: num(h.from), to: num(h.to), text: h.text })),
+    levels: str(l.levels).replace(/[^0-9]/g, '').slice(0, 100000), // how loud each second was, 0-9
+    done: (Array.isArray(l.done) ? l.done : []).filter(x => typeof x === 'string').slice(0, 500).map(x => x.slice(0, 500)),
   };
 }
 
@@ -273,8 +279,11 @@ async function startRecording() {
     } finally { rec.starting = false; }
     if (!instance.active || rec.active || !byId(L.id)) { cap.stream?.getTracks().forEach(t => t.stop()); cap.stream = null; return; }
   }
-  Object.assign(rec, { active: true, paused: false, lectureId: L.id, base: L.durationMs || 0, resumedAt: Date.now(), engine,
-    interim: '', interimStart: null, failures: 0, heardAny: false, lastSave: Date.now(), status: '', statusWarn: false });
+  stopPlayer(); // again: something may have been played while the browser asked about the microphone
+  // After a crash, the saved length can be a few seconds behind the last line. New lines must come after it.
+  const base = L.segments.reduce((most, s) => Math.max(most, s.t), Math.max(L.durationMs || 0, audioLength(L)));
+  Object.assign(rec, { active: true, paused: false, lectureId: L.id, base, resumedAt: Date.now(), engine,
+    interim: '', interimStart: null, failures: 0, heardAny: false, lastSave: Date.now(), lastTick: Date.now(), status: '', statusWarn: false });
   if (cap.stream) { cap.lectureId = L.id; watchMic(cap.stream, L.id); if (settings.saveAudio !== false) startAudioSegment(L); }
   if (engine === 'browser') startSR();
   else {
@@ -294,7 +303,7 @@ function pauseRecording() {
 }
 function resumeRecording() {
   if (!rec.active || !rec.paused) return;
-  rec.paused = false; rec.resumedAt = Date.now(); rec.failures = 0;
+  rec.paused = false; rec.resumedAt = rec.lastTick = Date.now(); rec.failures = 0;
   resumeAudio();
   if (rec.engine === 'browser') startSR(); else setMicStatus(whisper.status || liveStatusText());
   renderRecbar();
@@ -313,7 +322,9 @@ function stopRecording() {
 function onTick() {
   const L = byId(rec.lectureId); if (!L) return;
   L.durationMs = elapsed();
-  updateAudioDur(); rotateAudioIfDue();
+  // After the computer slept, the sound in this piece no longer matches the clock, so start a new one
+  const slept = Date.now() - rec.lastTick > 10000; rec.lastTick = Date.now();
+  updateAudioDur(); rotateAudioIfDue(slept);
   if (rec.engine === 'whisper' && !rec.paused) liveCheck();
   if (L.id === state.currentId) { const t = $('#timer'); if (t) t.textContent = fmt(L.durationMs); }
   if (Date.now() - rec.lastSave > 5000) { rec.lastSave = Date.now(); scheduleSave(L, 0); updateSidebarItem(L); }
@@ -503,8 +514,8 @@ function startAudioSegment(L) {
   if (old && old.state !== 'inactive') old.stop(); // the old piece stops just after the new one starts, so nothing falls in between
 }
 function updateAudioDur() { if (cap.seg) cap.seg.dur = Math.max(0, elapsed() - cap.seg.t); }
-function rotateAudioIfDue() {
-  if (!cap.mr || rec.paused || elapsed() - cap.seg.t < AUDIO_SEG_MS || Date.now() < (cap.retryAt || 0)) return;
+function rotateAudioIfDue(slept) {
+  if (!cap.mr || rec.paused || (!slept && elapsed() - cap.seg.t < AUDIO_SEG_MS) || Date.now() < (cap.retryAt || 0)) return;
   updateAudioDur();
   const L = byId(cap.lectureId); if (L) startAudioSegment(L);
 }
@@ -554,14 +565,22 @@ async function loadSeg(L, idx) {
   await fixDuration(el);
   return true;
 }
-async function playAt(L, T) {
+async function playAt(L, T, next = null) { // `next`: carrying on to that piece by itself
   const segs = L.audio || []; if (!segs.length) return;
-  let idx = segs.findIndex(s => T < s.t + s.dur);
-  if (idx < 0 || T >= audioLength(L) - 500) { idx = 0; T = segs[0].t; } // at (or within half a second of) the end: start over
+  let idx = next ?? segs.findIndex(s => T < s.t + s.dur);
+  if (next !== null) { /* carry on, however short the piece */ } else if (idx < 0 || T >= audioLength(L) - 500) { idx = 0; T = segs[0].t; } // at (or within half a second of) the end: start over
   T = Math.max(T, segs[idx].t);
   try {
-    for (; idx < segs.length && !(await loadSeg(L, idx)); idx++) T = segs[idx + 1]?.t ?? T; // skip a piece whose audio is missing
-    if (idx >= segs.length) { toast('The audio for this part is missing.'); return; }
+    let short = false;
+    for (; idx < segs.length; idx++) {
+      T = Math.max(T, segs[idx].t);
+      if (!(await loadSeg(L, idx))) continue; // skip a piece whose audio is missing
+      // After the computer slept, a piece's sound can end before its stored length. Starting there would hang.
+      const at = (T - segs[idx].t) / 1000, end = player.el.duration;
+      if (at <= 0 || !Number.isFinite(end) || at < end - 0.2) break;
+      short = true;
+    }
+    if (idx >= segs.length) { if (next === null) toast(short ? 'No audio was saved for this part of the lecture.' : 'The audio for this part is missing.'); renderRecbar(); return; }
     player.el.currentTime = Math.max(0, (T - segs[idx].t) / 1000);
     player.el.playbackRate = player.speed;
     player.T = T;
@@ -575,7 +594,7 @@ player.el.ontimeupdate = () => {
 };
 player.el.onended = () => {
   const L = player.L, i = player.idx;
-  if (L?.audio?.[i + 1]) playAt(L, Math.max(L.audio[i + 1].t, L.audio[i].t + L.audio[i].dur));
+  if (L?.audio?.[i + 1]) playAt(L, Math.max(L.audio[i + 1].t, L.audio[i].t + L.audio[i].dur), i + 1);
   else renderRecbar();
 };
 player.el.onplay = player.el.onpause = () => { if (player.L === current()) renderRecbar(); };

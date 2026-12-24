@@ -20,6 +20,7 @@ The first version for everyone.
 
 **Everything else**
 - A notebook-style page with light and dark modes, resizable columns, and a layout for narrow windows and phone-sized screens.
+- After a crash or an accidental reload mid-lecture, recording again carries on after the last saved line, and a last-second edit is kept.
 - If the microphone disconnects mid-lecture, recording carries on with the one that's available, or says clearly that nothing is being captured.
 - With Whisper, the end of the lecture is still transcribed after you press Stop; the record bar shows what's left, and the page asks before you close it.
 - Lectures and keys stay in your browser. A strict security policy, bundled libraries, and a local server that only your computer can reach.
