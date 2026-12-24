@@ -125,6 +125,11 @@ function cleanLecture(l) {
     slides: Array.isArray(l.slides?.pages) ? { name: str(l.slides.name).slice(0, 200) || 'slides.pdf', pages: l.slides.pages.slice(0, 500).map(x => str(x).slice(0, 20000)) } : null,
     chat: (Array.isArray(l.chat) ? l.chat : []).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string')
       .slice(-5000).map(m => ({ role: m.role, text: m.text, at: num(m.at) })),
+    // Used by the new interface (frontend/). Kept here so opening a lecture in this one doesn't lose them.
+    highlights: (Array.isArray(l.highlights) ? l.highlights : []).filter(h => h && typeof h.text === 'string' && h.text)
+      .slice(0, 5000).map(h => ({ t: num(h.t), from: num(h.from), to: num(h.to), text: h.text })),
+    levels: str(l.levels).replace(/[^0-9]/g, '').slice(0, 100000), // how loud each second was, 0-9
+    done: (Array.isArray(l.done) ? l.done : []).filter(x => typeof x === 'string').slice(0, 500).map(x => x.slice(0, 500)),
   };
 }
 

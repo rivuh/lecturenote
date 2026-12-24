@@ -416,6 +416,7 @@ With Ollama, the app tells it how much it needs to read on every request, so lon
 | `README.md` | What the app is, for people finding it online. |
 | `HOW TO USE.md` | This guide. |
 | `LICENSE` | The open-source license (MIT). |
+| `frontend/` | The new look, which works with your real lectures. See [Trying the new look](#trying-the-new-look) below. |
 
 ---
 
@@ -441,3 +442,13 @@ With Ollama, the app tells it how much it needs to read on every request, so lon
 | Save a copy | **⋯ → Export as Markdown**, **Copy**, or **Print / PDF** |
 | Back up | **Settings → Download backup** |
 | Quit | Press **Enter** in the launcher window |
+
+### Trying the new look
+
+The new look records, transcribes, saves and plays back the same lectures as the app you know. It has to be built once, which needs [Node.js](https://nodejs.org) 22 or newer: open a terminal in the `frontend` folder, run `npm install`, then `npm run build`. Start the app as usual and open **http://127.0.0.1:8765/new/**.
+
+- **What it does:** recording with the browser's speech service or live Whisper (whichever you chose in Settings), pause and resume, saved audio, playback at up to 2x, search, courses, and your study notes sorted into tabs. You can also click a sentence to highlight it.
+- **Bookmarks** are saved as Important marks, so your study notes pay attention to them. Notes and Confusing marks you made in the full app show up under Saved moments.
+- **Still in the full app:** setup and Settings, making study notes, flashcards, practice exams, asking questions, importing, slides, transcribing again, printing, exporting, deleting lectures, dark mode and backups. **Open the full app** at the bottom left takes you there with the same lecture open.
+- Only one of the two can be open at a time, like two tabs of the app. **Use this tab instead** switches.
+- To look around with sample lectures, add `?demo` to the address. Nothing you do there is saved.
